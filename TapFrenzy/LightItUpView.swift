@@ -113,66 +113,114 @@ struct LightItUpView: View {
                 .fontWeight(.black)
                 .foregroundColor(.white)
 
-            // Score Display
+            if gameEnded {
 
-            Text("SCORE: \(score)")
-                .font(.title2)
-                .fontWeight(.bold)
-                .foregroundColor(.white)
-
-            // High Score Display
-
-            Text("HIGH SCORE: \(highScore)")
-                .font(.headline)
-                .foregroundColor(.yellow)
-
-            // Level and Time Display
-
-            HStack {
-                Text("LEVEL: \(currentLevel.title)")
+                // MARK: - Game Over Screen
 
                 Spacer()
 
-                Text("TIME: \(60 - elapsedTime)")
-            }
-            .font(.headline)
-            .foregroundColor(.white)
-
-            // Dynamic card grid
-
-            LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: 15),
-                    count: currentLevel.columns
-                ),
-                spacing: 15
-            ) {
-                ForEach(cards) { card in
-
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(
-                            card.id == feedbackCardID ? feedbackColor :
-                            (card.isLit ? Color.yellow : Color.gray.opacity(0.3))
-                        )
-                        .animation(.easeInOut(duration: 0.2), value: feedbackColor)
-                        .frame(height: 100)
-                        .onTapGesture {
-                            handleCardTap(card)
-                        }
-                }
-            }
-            .padding()
-
-            // Game Over Message
-
-            if gameEnded {
-                Text("TIME UP!")
+                Text("GAME OVER")
                     .font(.largeTitle)
-                    .fontWeight(.bold)
+                    .fontWeight(.black)
                     .foregroundColor(.yellow)
-            }
 
-            Spacer()
+                Text("TIME UP!")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundColor(.white)
+
+                // Final Score
+
+                VStack(spacing: 10) {
+
+                    Text("FINAL SCORE")
+                        .font(.headline)
+                        .foregroundColor(.white.opacity(0.7))
+
+                    Text("\(score)")
+                        .font(.system(size: 55, weight: .black))
+                        .foregroundColor(.white)
+
+                    Text("HIGH SCORE: \(highScore)")
+                        .font(.title3)
+                        .fontWeight(.bold)
+                        .foregroundColor(.yellow)
+                }
+
+                // Play Again Button
+
+                Button {
+                    restartGame()
+                } label: {
+                    Text("PLAY AGAIN")
+                        .font(.headline)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.blue)
+                        .cornerRadius(15)
+                }
+                .padding(.horizontal, 30)
+
+                Spacer()
+
+            } else {
+
+                // MARK: - Active Game Screen
+
+                // Score Display
+
+                Text("SCORE: \(score)")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundColor(.white)
+
+                // High Score Display
+
+                Text("HIGH SCORE: \(highScore)")
+                    .font(.headline)
+                    .foregroundColor(.yellow)
+
+                // Level and Time Display
+
+                HStack {
+                    Text("LEVEL: \(currentLevel.title)")
+
+                    Spacer()
+
+                    Text("TIME: \(60 - elapsedTime)")
+                }
+                .font(.headline)
+                .foregroundColor(.white)
+
+                // Dynamic Card Grid
+
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: 15),
+                        count: currentLevel.columns
+                    ),
+                    spacing: 15
+                ) {
+                    ForEach(cards) { card in
+
+                        RoundedRectangle(cornerRadius: 15)
+                            .fill(
+                                card.id == feedbackCardID ? feedbackColor :
+                                (card.isLit ? Color.yellow : Color.gray.opacity(0.3))
+                            )
+                            .animation(.easeInOut(duration: 0.2), value: feedbackColor)
+                            .frame(height: 100)
+                            .onTapGesture {
+                                handleCardTap(card)
+                            }
+                    }
+                }
+                .padding()
+
+                Spacer()
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
@@ -180,7 +228,7 @@ struct LightItUpView: View {
                 .ignoresSafeArea()
         )
 
-        // Random lighting timer
+        // Random Lighting Timer
 
         .onReceive(lightingTimer) { _ in
 
@@ -191,7 +239,7 @@ struct LightItUpView: View {
             }
         }
 
-        // 60-second game timer
+        // 60-Second Game Timer
 
         .onReceive(gameTimer) { _ in
             updateGameTime()
@@ -339,6 +387,40 @@ struct LightItUpView: View {
             currentLitCard = nil
             nextLightingTime = Date().addingTimeInterval(litWindow)
         }
+    }
+
+    // MARK: - Restart Game
+
+    func restartGame() {
+
+        // Reset score and timer
+
+        score = 0
+        elapsedTime = 0
+
+        // Return to Level 1
+
+        currentLevel = .l1
+        litWindow = 1.5
+
+        // Create three new cards
+
+        cards = [
+            GameCard(),
+            GameCard(),
+            GameCard()
+        ]
+
+        // Reset game states
+
+        currentLitCard = nil
+        feedbackColor = .clear
+        feedbackCardID = nil
+        gameEnded = false
+
+        // Start lighting again
+
+        nextLightingTime = Date()
     }
 }
 
