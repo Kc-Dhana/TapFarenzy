@@ -60,19 +60,27 @@ struct LightItUpView: View {
                 }
     }
     // MARK: - Light Random Card
-        func lightRandomCard() {
-            guard let randomIndex = cards.indices.randomElement() else {
-                return
-            }
+    func lightRandomCard() {
+        guard let randomIndex = cards.indices.randomElement() else {
+            return
+        }
 
-            // Turn off the previous card
-            for index in cards.indices {
+        // Turn off previous cards
+        for index in cards.indices {
+            cards[index].isLit = false
+        }
+
+        // Light up a random card
+        cards[randomIndex].isLit = true
+        let selectedCardID = cards[randomIndex].id
+        currentLitCard = selectedCardID
+
+        // Turn off the card after the lit window
+        DispatchQueue.main.asyncAfter(deadline: .now() + litWindow) {
+            if let index = cards.firstIndex(where: { $0.id == selectedCardID }) {
                 cards[index].isLit = false
             }
-
-            // Light up a random card
-            cards[randomIndex].isLit = true
-            currentLitCard = cards[randomIndex].id
         }
+    }
 }
 
