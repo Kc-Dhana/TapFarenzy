@@ -24,6 +24,7 @@ struct LightItUpView: View {
     // MARK: - Score and Feedback
     @State private var score = 0
     @State private var feedbackColor: Color = .clear
+    @State private var feedbackCardID: UUID?
 
     var body: some View {
         VStack(spacing: 25) {
@@ -50,7 +51,11 @@ struct LightItUpView: View {
             ) {
                 ForEach(cards) { card in
                     RoundedRectangle(cornerRadius: 15)
-                        .fill(card.isLit ? Color.yellow : Color.gray.opacity(0.3))
+                        .fill(
+                            card.id == feedbackCardID ? feedbackColor :
+                            (card.isLit ? Color.yellow : Color.gray.opacity(0.3))
+                        )
+                        .animation(.easeInOut(duration: 0.2), value: feedbackColor)
                         .frame(height: 100)
                         .onTapGesture {
                             handleCardTap(card)
@@ -89,10 +94,26 @@ struct LightItUpView: View {
         let selectedCardID = cards[randomIndex].id
         currentLitCard = selectedCardID
 
-        // Turn off the card after the lit window
+        // Handle missed cards
         DispatchQueue.main.asyncAfter(deadline: .now() + litWindow) {
-            if let index = cards.firstIndex(where: { $0.id == selectedCardID }) {
+            if let index = cards.firstIndex(where: { $0.id == selectedCardID }),
+               cards[index].isLit {
+
+                // Missed card penalty
+                score = max(0, score - 1)
                 cards[index].isLit = false
+                currentLitCard = nil
+
+                // Red feedback
+                feedbackColor = .red
+                feedbackCardID = selectedCardID
+
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    if feedbackCardID == selectedCardID {
+                        feedbackColor = .clear
+                        feedbackCardID = nil
+                    }
+                }
             }
         }
     }
@@ -117,9 +138,14 @@ struct LightItUpView: View {
             feedbackColor = .red
         }
 
-        // Reset feedback color
-        withAnimation {
-            feedbackColor = .clear
+        feedbackCardID = card.id
+
+        // Reset feedback after a short delay
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            if feedbackCardID == card.id {
+                feedbackColor = .clear
+                feedbackCardID = nil
+            }
         }
     }
 }
