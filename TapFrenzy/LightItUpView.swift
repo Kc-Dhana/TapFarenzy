@@ -3,14 +3,66 @@ import SwiftUI
 import Combine
 
 // MARK: - Card Model
+
 struct GameCard: Identifiable {
     let id = UUID()
     var isLit = false
 }
 
+// MARK: - Game Levels
+
+enum GameLevel {
+    case l1, l2, l3, l4
+
+    var cardCount: Int {
+        switch self {
+        case .l1: return 3
+        case .l2: return 4
+        case .l3: return 6
+        case .l4: return 9
+        }
+    }
+
+    var columns: Int {
+        switch self {
+        case .l1: return 3
+        case .l2, .l3: return 2
+        case .l4: return 3
+        }
+    }
+
+    var litWindow: Double {
+        switch self {
+        case .l1: return 1.5
+        case .l2: return 1.2
+        case .l3: return 1.0
+        case .l4: return 0.8
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .l1: return "L1"
+        case .l2: return "L2"
+        case .l3: return "L3"
+        case .l4: return "L4"
+        }
+    }
+
+    static func level(for time: Int) -> GameLevel {
+        switch time {
+        case 0..<15: return .l1
+        case 15..<30: return .l2
+        case 30..<45: return .l3
+        default: return .l4
+        }
+    }
+}
+
 struct LightItUpView: View {
 
     // MARK: - Game Cards
+
     @State private var cards = [
         GameCard(),
         GameCard(),
@@ -18,15 +70,37 @@ struct LightItUpView: View {
     ]
 
     // MARK: - Timer Settings
+
     @State private var litWindow: Double = 1.5
     @State private var currentLitCard: UUID?
 
+    @State private var elapsedTime = 0
+    @State private var currentLevel: GameLevel = .l1
+    @State private var gameEnded = false
+
     // MARK: - Score and Feedback
+
     @State private var score = 0
     @State private var feedbackColor: Color = .clear
     @State private var feedbackCardID: UUID?
 
+    // Timer publishers
+    private let gameTimer = Timer.publish(
+        every: 1,
+        on: .main,
+        in: .common
+    ).autoconnect()
+
+    private let lightingTimer = Timer.publish(
+        every: 0.1,
+        on: .main,
+        in: .common
+    ).autoconnect()
+
+    @State private var nextLightingTime = Date()
+
     var body: some View {
+
         VStack(spacing: 25) {
 
             // Game Title
@@ -41,15 +115,27 @@ struct LightItUpView: View {
                 .fontWeight(.bold)
                 .foregroundColor(.white)
 
-            // Three-column card grid
+            // Level and Time Display
+            HStack {
+                Text("LEVEL: \(currentLevel.title)")
+
+                Spacer()
+
+                Text("TIME: \(60 - elapsedTime)")
+            }
+            .font(.headline)
+            .foregroundColor(.white)
+
+            // Dynamic card grid
             LazyVGrid(
                 columns: Array(
                     repeating: GridItem(.flexible(), spacing: 15),
-                    count: 3
+                    count: currentLevel.columns
                 ),
                 spacing: 15
             ) {
                 ForEach(cards) { card in
+
                     RoundedRectangle(cornerRadius: 15)
                         .fill(
                             card.id == feedbackCardID ? feedbackColor :
@@ -63,6 +149,16 @@ struct LightItUpView: View {
                 }
             }
             .padding()
+
+            // Game Over Message
+            if gameEnded {
+                Text("TIME UP!")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .foregroundColor(.yellow)
+            }
+
+            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
@@ -71,15 +167,27 @@ struct LightItUpView: View {
         )
 
         // Random lighting timer
-        .onReceive(
-            Timer.publish(every: litWindow, on: .main, in: .common).autoconnect()
-        ) { _ in
-            lightRandomCard()
+        .onReceive(lightingTimer) { _ in
+
+            guard !gameEnded else { return }
+
+            if Date() >= nextLightingTime {
+                lightRandomCard()
+            }
+        }
+
+        // 60-second game timer
+        .onReceive(gameTimer) { _ in
+            updateGameTime()
         }
     }
 
     // MARK: - Light Random Card
+
     func lightRandomCard() {
+
+        guard !gameEnded else { return }
+
         guard let randomIndex = cards.indices.randomElement() else {
             return
         }
@@ -91,12 +199,18 @@ struct LightItUpView: View {
 
         // Light up a random card
         cards[randomIndex].isLit = true
+
         let selectedCardID = cards[randomIndex].id
         currentLitCard = selectedCardID
 
+        // Schedule the next card
+        nextLightingTime = Date().addingTimeInterval(litWindow)
+
         // Handle missed cards
         DispatchQueue.main.asyncAfter(deadline: .now() + litWindow) {
-            if let index = cards.firstIndex(where: { $0.id == selectedCardID }),
+
+            if currentLitCard == selectedCardID,
+               let index = cards.firstIndex(where: { $0.id == selectedCardID }),
                cards[index].isLit {
 
                 // Missed card penalty
@@ -119,9 +233,13 @@ struct LightItUpView: View {
     }
 
     // MARK: - Handle Card Tap
+
     func handleCardTap(_ card: GameCard) {
 
+        guard !gameEnded else { return }
+
         if card.isLit {
+
             // Correct tap
             score += 1
             feedbackColor = .green
@@ -133,6 +251,7 @@ struct LightItUpView: View {
             currentLitCard = nil
 
         } else {
+
             // Wrong tap
             score = max(0, score - 1)
             feedbackColor = .red
@@ -146,6 +265,46 @@ struct LightItUpView: View {
                 feedbackColor = .clear
                 feedbackCardID = nil
             }
+        }
+    }
+
+    // MARK: - Update Game Time and Level
+
+    func updateGameTime() {
+
+        guard !gameEnded else { return }
+
+        elapsedTime += 1
+
+        // End game after 60 seconds
+        if elapsedTime >= 60 {
+
+            elapsedTime = 60
+            gameEnded = true
+            currentLitCard = nil
+
+            for index in cards.indices {
+                cards[index].isLit = false
+            }
+
+            return
+        }
+
+        // Check for level change
+        let newLevel = GameLevel.level(for: elapsedTime)
+
+        if newLevel != currentLevel {
+
+            currentLevel = newLevel
+            litWindow = newLevel.litWindow
+
+            // Create cards for the new level
+            cards = (0..<newLevel.cardCount).map { _ in
+                GameCard()
+            }
+
+            currentLitCard = nil
+            nextLightingTime = Date().addingTimeInterval(litWindow)
         }
     }
 }
