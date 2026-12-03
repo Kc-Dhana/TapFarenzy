@@ -38,7 +38,7 @@ struct ContentView: View {
     @State private var scorePopupID = UUID()
     @State private var randomX: CGFloat = 0
     @State private var randomY: CGFloat = 0
-    
+
     // Save high score permanently
     @AppStorage("highScore") private var highScore = 0
     @AppStorage("gamesPlayed") private var gamesPlayed = 0
@@ -46,6 +46,13 @@ struct ContentView: View {
     // Timer
     let timer = Timer.publish(
         every: 1,
+        on: .main,
+        in: .common
+    ).autoconnect()
+
+    // Challenge 3: Moving Target Timer
+    let movementTimer = Timer.publish(
+        every: 1.5,
         on: .main,
         in: .common
     ).autoconnect()
@@ -385,6 +392,10 @@ struct ContentView: View {
                             scorePop = false
                             showFloatingScore = false
 
+                            // Reset moving button position
+                            randomX = 0
+                            randomY = 0
+
                             phase = .idle
                         }
                         .font(.headline)
@@ -432,6 +443,15 @@ struct ContentView: View {
                 }
             }
         }
+
+        // MARK: - Challenge 3: Moving Target Logic
+
+        .onReceive(movementTimer) { _ in
+
+            if phase == .playing {
+                moveButtonRandomly()
+            }
+        }
     }
 
     // MARK: - Floating Score Animation
@@ -454,19 +474,23 @@ struct ContentView: View {
             }
         }
     }
-}
-//movieg buttons
-private func moveButtonRandomly() {
 
-    withAnimation(
-        .spring(response: 0.4, dampingFraction: 0.6)
-    ) {
-        randomX = CGFloat.random(in: -80...80)
-        randomY = CGFloat.random(in: -100...100)
+    // MARK: - Challenge 3: Move Button Randomly
+
+    private func moveButtonRandomly() {
+
+        withAnimation(
+            .spring(response: 0.4, dampingFraction: 0.6)
+        ) {
+            randomX = CGFloat.random(in: -80...80)
+            randomY = CGFloat.random(in: -100...100)
+        }
     }
 }
+
 // MARK: - Preview
 
 #Preview {
     ContentView()
 }
+
