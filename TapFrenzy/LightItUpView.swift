@@ -16,10 +16,14 @@ struct LightItUpView: View {
         GameCard(),
         GameCard()
     ]
-    
+
     // MARK: - Timer Settings
     @State private var litWindow: Double = 1.5
     @State private var currentLitCard: UUID?
+
+    // MARK: - Score and Feedback
+    @State private var score = 0
+    @State private var feedbackColor: Color = .clear
 
     var body: some View {
         VStack(spacing: 25) {
@@ -28,6 +32,12 @@ struct LightItUpView: View {
             Text("LIGHT IT UP")
                 .font(.largeTitle)
                 .fontWeight(.black)
+                .foregroundColor(.white)
+
+            // Score Display
+            Text("SCORE: \(score)")
+                .font(.title2)
+                .fontWeight(.bold)
                 .foregroundColor(.white)
 
             // Three-column card grid
@@ -42,6 +52,9 @@ struct LightItUpView: View {
                     RoundedRectangle(cornerRadius: 15)
                         .fill(card.isLit ? Color.yellow : Color.gray.opacity(0.3))
                         .frame(height: 100)
+                        .onTapGesture {
+                            handleCardTap(card)
+                        }
                 }
             }
             .padding()
@@ -51,14 +64,15 @@ struct LightItUpView: View {
             Color(red: 0.04, green: 0.06, blue: 0.15)
                 .ignoresSafeArea()
         )
-        
+
         // Random lighting timer
-                .onReceive(
-                    Timer.publish(every: litWindow, on: .main, in: .common).autoconnect()
-                ) { _ in
-                    lightRandomCard()
-                }
+        .onReceive(
+            Timer.publish(every: litWindow, on: .main, in: .common).autoconnect()
+        ) { _ in
+            lightRandomCard()
+        }
     }
+
     // MARK: - Light Random Card
     func lightRandomCard() {
         guard let randomIndex = cards.indices.randomElement() else {
@@ -80,6 +94,32 @@ struct LightItUpView: View {
             if let index = cards.firstIndex(where: { $0.id == selectedCardID }) {
                 cards[index].isLit = false
             }
+        }
+    }
+
+    // MARK: - Handle Card Tap
+    func handleCardTap(_ card: GameCard) {
+
+        if card.isLit {
+            // Correct tap
+            score += 1
+            feedbackColor = .green
+
+            if let index = cards.firstIndex(where: { $0.id == card.id }) {
+                cards[index].isLit = false
+            }
+
+            currentLitCard = nil
+
+        } else {
+            // Wrong tap
+            score = max(0, score - 1)
+            feedbackColor = .red
+        }
+
+        // Reset feedback color
+        withAnimation {
+            feedbackColor = .clear
         }
     }
 }
