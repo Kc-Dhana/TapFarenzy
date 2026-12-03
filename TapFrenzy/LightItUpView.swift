@@ -1,5 +1,6 @@
 
 import SwiftUI
+import Combine
 
 // MARK: - Card Model
 struct GameCard: Identifiable {
@@ -15,6 +16,10 @@ struct LightItUpView: View {
         GameCard(),
         GameCard()
     ]
+    
+    // MARK: - Timer Settings
+    @State private var litWindow: Double = 1.5
+    @State private var currentLitCard: UUID?
 
     var body: some View {
         VStack(spacing: 25) {
@@ -46,6 +51,28 @@ struct LightItUpView: View {
             Color(red: 0.04, green: 0.06, blue: 0.15)
                 .ignoresSafeArea()
         )
+        
+        // Random lighting timer
+                .onReceive(
+                    Timer.publish(every: litWindow, on: .main, in: .common).autoconnect()
+                ) { _ in
+                    lightRandomCard()
+                }
     }
+    // MARK: - Light Random Card
+        func lightRandomCard() {
+            guard let randomIndex = cards.indices.randomElement() else {
+                return
+            }
+
+            // Turn off the previous card
+            for index in cards.indices {
+                cards[index].isLit = false
+            }
+
+            // Light up a random card
+            cards[randomIndex].isLit = true
+            currentLitCard = cards[randomIndex].id
+        }
 }
 
