@@ -40,6 +40,15 @@ struct ContentView: View {
                             color: .orange
                         )
                     }
+                    
+                    NavigationLink(destination: QuizRushView()) {
+                        gameCard(
+                            title: "Quiz Rush",
+                            subtitle: "choose the right answer!",
+                            icon: "questionmark.square.fill",
+                            color: .green
+                        )
+                    }
                 }
                 .padding(.horizontal, 25)
 
